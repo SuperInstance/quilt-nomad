@@ -17,7 +17,7 @@
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![version](https://img.shields.io/badge/version-0.1.0-orange.svg)](./package.json)
-[![tests](https://img.shields.io/badge/tests-14%2F14%20passing-brightgreen.svg)](./test)
+[![tests](https://img.shields.io/badge/tests-node%3Atest-brightgreen.svg)](./test)
 [![typescript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](./tsconfig.json)
 
 ---
@@ -101,61 +101,50 @@ The mapping is convention over configuration. You don't write HCL; you write Qui
 
 ## ✦ Concrete proof
 
+What `apply()` does today: it turns each formula cell that builds a job into a Nomad job and registers it. `api` and `listener` cells are compiled (see `nomad.compile(sheet)`) but **not yet sent** to the cluster. A formula is run as JavaScript inside your process, so only apply sheets you trust. Release 0.1.0 on npm registers a placeholder `sleep infinity` job when a formula throws; this repo stops instead (not yet published).
+
 **1. Deploy a service from a sheet:**
 
-```ts
-import { QuiltEngine } from '@superinstance/quilt-core';
+```js
 import { NomadEngine } from '@superinstance/quilt-nomad';
 
-const nomad = new NomadEngine({ address: 'http://nomad:4646' });
-const quilt = new QuiltEngine('my-app');
+const nomad = new NomadEngine({ config: { address: 'http://nomad:4646' } });
 
-quilt.loadSheet({
+const sheet = {
   name: 'web',
   cells: [
     { path: 'replicas', kind: 'value', value: 3 },
     { path: 'image', kind: 'value', value: 'nginx:1.27' },
-    { path: 'port', kind: 'value', value: 8080 },
     { path: 'web', kind: 'formula',
-      fn: (ctx) => ({ Job: { Name: 'web', TaskGroups: [{
+      fn: (ctx) => ({ Job: { TaskGroups: [{
         Name: 'web', Count: ctx.replicas,
-        Tasks: [{ Name: 'nginx', Driver: 'docker', Config: {
-          image: ctx.image, ports: [String(ctx.port)] }}],
-      }]}}) },
+        Tasks: [{ Name: 'nginx', Driver: 'docker', Config: { image: ctx.image } }],
+      }] } }) },
   ],
-});
+};
 
-await nomad.apply(quilt.currentSheet());
-// 3 nginx containers running on the Nomad cluster
+console.log(await nomad.apply(sheet));
 ```
 
 **2. Scale a service:**
 
-```ts
-quilt.set('replicas', 10);
-await nomad.apply(quilt.currentSheet());
-// Nomad re-allocates: 3 → 4 → 5 → ... → 10
-// Rolling update, no downtime
+```js
+sheet.cells[0].value = 10;
+await nomad.apply(sheet);
+// The job is registered again with Count: 10. How the rollout happens is up to Nomad.
 ```
 
-**3. Add a health check:**
+**3. Describe a health check** (compiled, not yet applied):
 
-```ts
-quilt.addCell({
-  path: 'health',
-  kind: 'api',
-  endpoint: 'http://web:8080/health',
-  interval: 10,
-});
-await nomad.apply(quilt.currentSheet());
-// Nomad adds a service check: HTTP GET every 10s
-// Fails the allocation if it returns non-200
+```js
+sheet.cells.push({ path: 'health', kind: 'api', endpoint: 'http://web:8080/health', interval: 10 });
+console.log(nomad.compile(sheet).checks);
 ```
 
 **4. Run a binary instead of a container:**
 
 ```ts
-quilt.addCell({
+sheet.cells.push({
   path: 'video-transcoder',
   kind: 'formula',
   fn: (ctx) => ({ Job: { Name: 'transcoder', TaskGroups: [{
@@ -164,7 +153,7 @@ quilt.addCell({
       Config: { command: 'ffmpeg', args: ['-i', ctx.input, ctx.output] }}],
   }]}}),
 });
-await nomad.apply(quilt.currentSheet());
+await nomad.apply(sheet);
 // Nomad runs ffmpeg on a client node
 // No container, no Dockerfile, just a binary
 ```
@@ -172,7 +161,7 @@ await nomad.apply(quilt.currentSheet());
 **5. Run a Java JAR:**
 
 ```ts
-quilt.addCell({
+sheet.cells.push({
   path: 'analytics',
   kind: 'formula',
   fn: (ctx) => ({ Job: { Name: 'analytics', TaskGroups: [{
@@ -181,7 +170,7 @@ quilt.addCell({
       Config: { jar_path: '/opt/analytics.jar', jvm_options: ['-Xmx512m'] }}],
   }]}}),
 });
-await nomad.apply(quilt.currentSheet());
+await nomad.apply(sheet);
 // Nomad runs the Java JAR with the specified JVM options
 ```
 
@@ -201,7 +190,7 @@ await nomad.apply(quilt.currentSheet());
 # Install
 npm install @superinstance/quilt-nomad
 
-# Run the dev example
+# Or work on it
 git clone https://github.com/SuperInstance/quilt-nomad
 cd quilt-nomad
 npm install
@@ -245,7 +234,7 @@ Or browse the [live Quilt + Nomad demo](https://superinstance.dev/nomad-demo.htm
 - You want minimal infrastructure complexity
 - You're deploying to edge devices with limited resources
 
-Both repos share the same Quilt cell mapping convention. Switching between them is a one-line change in your code.
+Both repos share the same Quilt cell mapping convention. 
 
 ## ✦ Why you should care
 

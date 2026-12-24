@@ -51,24 +51,25 @@ export class NomadEngine {
     for (const cell of sheet.cells) {
       if (cell.kind === 'value') ctx[cell.path] = cell.value;
     }
+    // Build every spec before registering any: if one formula is broken,
+    // nothing is sent. (The adapter's spec is only a placeholder -- an
+    // `alpine sleep infinity` task -- and must never reach a cluster.)
+    for (const job of compiled.jobs) {
+      const cell = sheet.cells.find((c) => c.path === job.ID);
+      if (!cell?.fn) continue;
+      const fn = new Function('ctx', `return (${cell.fn})(ctx);`);
+      const result = await fn(ctx);
+      if (result && typeof result === 'object' && 'Job' in result) {
+        Object.assign(job, (result as { Job: NomadJobSpec }).Job);
+      } else if (result && typeof result === 'object' && 'TaskGroups' in result) {
+        Object.assign(job, result);
+      } else {
+        throw new Error(`Formula cell '${cell.path}' did not return a Nomad job`);
+      }
+    }
     const results: ApplyResult[] = [];
     for (let i = 0; i < compiled.jobs.length; i++) {
       const job = compiled.jobs[i]!;
-      const cell = sheet.cells.find((c) => c.path === job.ID);
-      // If the source cell is a formula, execute it against the ctx to get the real job spec.
-      if (cell?.fn) {
-        try {
-          const fn = new Function('ctx', `return (${cell.fn})(ctx);`);
-          const result = await fn(ctx);
-          if (result && typeof result === 'object' && 'Job' in result) {
-            Object.assign(job, (result as { Job: NomadJobSpec }).Job);
-          } else if (result && typeof result === 'object' && 'TaskGroups' in result) {
-            Object.assign(job, result);
-          }
-        } catch (e) {
-          // Fall through with the adapter's placeholder spec
-        }
-      }
       const t0 = Date.now();
       const previous = await this.client.getJob(job.ID);
       const r = await this.client.registerJob(job);
