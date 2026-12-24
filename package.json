@@ -1,6 +1,6 @@
 {
   "name": "@superinstance/quilt-nomad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Quilt as a control plane for HashiCorp Nomad. Edit a spreadsheet cell; the Nomad cluster reconfigures instantly.",
   "license": "Apache-2.0",
   "type": "module",
