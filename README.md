@@ -16,7 +16,7 @@
 </p>
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![version](https://img.shields.io/badge/version-0.1.0-orange.svg)](./package.json)
+[![version](https://img.shields.io/badge/version-0.1.1-orange.svg)](./package.json)
 [![tests](https://img.shields.io/badge/tests-node%3Atest-brightgreen.svg)](./test)
 [![typescript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](./tsconfig.json)
 
@@ -101,7 +101,7 @@ The mapping is convention over configuration. You don't write HCL; you write Qui
 
 ## ✦ Concrete proof
 
-What `apply()` does today: it turns each formula cell that builds a job into a Nomad job and registers it. `api` and `listener` cells are compiled (see `nomad.compile(sheet)`) but **not yet sent** to the cluster. A formula is run as JavaScript inside your process, so only apply sheets you trust. Release 0.1.0 on npm registers a placeholder `sleep infinity` job when a formula throws; this repo stops instead (not yet published).
+What `apply()` does today: it turns each formula cell that builds a job into a Nomad job and registers it. `api` and `listener` cells are compiled (see `nomad.compile(sheet)`) but **not yet sent** to the cluster. A formula is run as JavaScript inside your process, so only apply sheets you trust. Use 0.1.1 or later: 0.1.0 registers a placeholder `sleep infinity` job when a formula throws, and 0.1.1 stops instead.
 
 **1. Deploy a service from a sheet:**
 
